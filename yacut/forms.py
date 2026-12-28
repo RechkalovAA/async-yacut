@@ -3,20 +3,25 @@ from flask_wtf.file import FileRequired, MultipleFileField
 from wtforms import StringField, SubmitField, URLField
 from wtforms.validators import DataRequired, Length, Optional, Regexp
 
-INVALID_SHORT_ID = 'Указано недопустимое имя для короткой ссылки'
+from .constants import (
+    INVALID_SHORT_ID,
+    MAX_SHORT_ID_LENGTH,
+    REQUIRED_FIELD_MESSAGE,
+    SHORT_ID_REGEX,
+)
 
 
 class URLForm(FlaskForm):
     original_link = URLField(
         'Длинная ссылка',
-        validators=[DataRequired(message='Обязательное поле')]
+        validators=[DataRequired(message=REQUIRED_FIELD_MESSAGE)]
     )
     custom_id = StringField(
         'Ваш вариант короткой ссылки',
         validators=[
             Optional(),
-            Length(max=16, message=INVALID_SHORT_ID),
-            Regexp(r'^[A-Za-z0-9]+$', message=INVALID_SHORT_ID),
+            Length(max=MAX_SHORT_ID_LENGTH, message=INVALID_SHORT_ID),
+            Regexp(SHORT_ID_REGEX, message=INVALID_SHORT_ID),
         ]
     )
     submit = SubmitField('Создать')
@@ -25,6 +30,6 @@ class URLForm(FlaskForm):
 class FileForm(FlaskForm):
     files = MultipleFileField(
         'Файлы',
-        validators=[FileRequired(message='Обязательное поле')]
+        validators=[FileRequired(message=REQUIRED_FIELD_MESSAGE)]
     )
     submit = SubmitField('Загрузить')

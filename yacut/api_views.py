@@ -4,13 +4,19 @@ from http import HTTPStatus
 from flask import jsonify, request, url_for
 
 from . import app, db
+from .constants import (
+    DUPLICATE_SHORT_ID,
+    EMPTY_REQUEST_BODY,
+    ID_NOT_FOUND,
+    INVALID_SHORT_ID,
+    MAX_SHORT_ID_LENGTH,
+    SHORT_ID_REGEX,
+    URL_REQUIRED,
+)
 from .error_handlers import InvalidAPIUsage
-from .models import URLMap, get_unique_short_id
-from .views import DUPLICATE_SHORT_ID, is_short_id_taken
+from .models import URLMap, is_short_id_taken
 
-MAX_SHORT_ID_LENGTH = 16
-SHORT_ID_PATTERN = re.compile(r'^[A-Za-z0-9]+$')
-INVALID_SHORT_ID = 'Указано недопустимое имя для короткой ссылки'
+SHORT_ID_PATTERN = re.compile(SHORT_ID_REGEX)
 
 
 def is_valid_custom_id(custom_id):
@@ -24,9 +30,9 @@ def is_valid_custom_id(custom_id):
 def create_short_link():
     data = request.get_json(silent=True)
     if not data:
-        raise InvalidAPIUsage('Отсутствует тело запроса')
+        raise InvalidAPIUsage(EMPTY_REQUEST_BODY)
     if 'url' not in data:
-        raise InvalidAPIUsage('"url" является обязательным полем!')
+        raise InvalidAPIUsage(URL_REQUIRED)
     custom_id = data.get('custom_id')
     if custom_id:
         if not is_valid_custom_id(custom_id):
@@ -35,7 +41,7 @@ def create_short_link():
             raise InvalidAPIUsage(DUPLICATE_SHORT_ID)
         short_id = custom_id
     else:
-        short_id = get_unique_short_id()
+        short_id = URLMap.get_unique_short_id()
     db.session.add(URLMap(original=data['url'], short=short_id))
     db.session.commit()
     return jsonify({
@@ -50,7 +56,7 @@ def create_short_link():
 
 @app.route('/api/id/<short_id>/', methods=['GET'])
 def get_original_link(short_id):
-    url_map = URLMap.query.filter_by(short=short_id).first()
+    url_map = URLMap.get_by_short_id(short_id)
     if url_map is None:
-        raise InvalidAPIUsage('Указанный id не найден', HTTPStatus.NOT_FOUND)
+        raise InvalidAPIUsage(ID_NOT_FOUND, HTTPStatus.NOT_FOUND)
     return jsonify({'url': url_map.original}), HTTPStatus.OK

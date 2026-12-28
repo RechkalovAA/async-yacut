@@ -4,11 +4,13 @@ import urllib.parse
 import aiohttp
 
 from . import app
-
-API_HOST = 'https://cloud-api.yandex.net/'
-API_VERSION = 'v1'
-REQUEST_UPLOAD_URL = f'{API_HOST}{API_VERSION}/disk/resources/upload'
-DOWNLOAD_LINK_URL = f'{API_HOST}{API_VERSION}/disk/resources/download'
+from .constants import (
+    DISK_APP_PREFIX,
+    DISK_FOLDER_PREFIX,
+    DISK_OVERWRITE,
+    DOWNLOAD_LINK_URL,
+    REQUEST_UPLOAD_URL,
+)
 
 
 def get_auth_headers():
@@ -18,18 +20,21 @@ def get_auth_headers():
 
 
 async def upload_file_and_get_url(session, file):
-    path = f'app:/{file.filename}'
+    path = f'{DISK_APP_PREFIX}{file.filename}'
     async with session.get(
         REQUEST_UPLOAD_URL,
         headers=get_auth_headers(),
-        params={'path': path, 'overwrite': 'True'}
+        params={'path': path, 'overwrite': DISK_OVERWRITE}
     ) as response:
         upload_url = (await response.json())['href']
     file.seek(0)
     async with session.put(upload_url, data=file.read()) as response:
         location = response.headers.get('Location')
     if location:
-        download_path = urllib.parse.unquote(location).replace('/disk', '')
+        download_path = urllib.parse.unquote(location).replace(
+            DISK_FOLDER_PREFIX,
+            ''
+        )
     else:
         download_path = path
     async with session.get(
